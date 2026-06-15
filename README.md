@@ -22,10 +22,10 @@ npm install
 Buka file `config.js`, pastikan IP, username, password sesuai device kamu:
 ```js
 module.exports = {
-  host: '192.168.1.111',
+  host: '192.168.x.xxx',
   port: 22,
-  username: 'Novarion1',
-  password: 'Novarian1',
+  username: 'xxxxxx',
+  password: 'Xxxxx',
   webPort: 3000,
   responseTimeout: 800
 };

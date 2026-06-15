@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VK2200 Control Panel</title>
+<style>
+  :root{
+    --bg: #15171c;
+    --panel: #1e2128;
+    --panel-2: #262a33;
+    --line: #343943;
+    --text: #e6e8ec;
+    --muted: #7d8493;
+    --amber: #f5a623;
+    --amber-dim: #5a4322;
+    --green: #4ade80;
+    --green-dim: #1f3b2c;
+    --red: #ef5b5b;
+    --mono: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+    --sans: 'Inter', -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    padding: 24px;
+    min-height: 100vh;
+  }
+  .wrap{ max-width: 1100px; margin: 0 auto; }
+
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 16px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand .dot{
+    width:10px; height:10px; border-radius:50%;
+    background: var(--muted);
+    transition: background .3s, box-shadow .3s;
+  }
+  .brand .dot.online{
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+  }
+  .brand .dot.offline{
+    background: var(--red);
+    box-shadow: 0 0 8px var(--red);
+  }
+  h1{ font-size: 16px; font-weight: 600; letter-spacing: .04em; }
+  .sub{ font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .statustxt{ font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+  .grid{ display:grid; grid-template-columns: 1fr; gap: 16px; }
+  @media(min-width: 860px){
+    .grid-2{ display:grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  }
+
+  section.panel{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px;
+  }
+  .panel h2{
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    color: var(--muted);
+    margin-bottom: 14px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .panel h2 .num{ font-family: var(--mono); color: var(--amber); }
+
+  /* Relay / IO grid of channels */
+  .ch-grid{
+    display:grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+  @media(max-width: 480px){
+    .ch-grid{ grid-template-columns: repeat(2, 1fr); }
+  }
+  .ch{
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px;
+    display:flex; flex-direction:column; gap:8px;
+    transition: border-color .2s;
+  }
+  .ch.active{ border-color: var(--green); }
+  .ch-head{
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .ch-label{ font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .led{
+    width: 10px; height: 10px; border-radius: 2px;
+    background: var(--amber-dim);
+    border: 1px solid var(--line);
+    transition: background .2s, box-shadow .2s;
+  }
+  .led.on{
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    border-color: var(--green);
+  }
+  .led.off{
+    background: var(--red);
+    box-shadow: 0 0 6px var(--red);
+    border-color: var(--red);
+  }
+  .ch-status{ font-family: var(--mono); font-size: 13px; font-weight:600; }
+  .ch-btns{ display:flex; gap:6px; }
+
+  button{
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .03em;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 6px 8px;
+    cursor: pointer;
+    transition: all .15s;
+    flex:1;
+  }
+  button:hover{ border-color: var(--amber); color: var(--amber); }
+  button:active{ transform: scale(.97); }
+  button.primary{ background: var(--amber); color: #1a1207; border-color: var(--amber); }
+  button.primary:hover{ opacity:.85; color:#1a1207; }
+  button:disabled{ opacity:.4; cursor:not-allowed; }
+
+  /* Serial section */
+  .field-row{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .field{ display:flex; flex-direction:column; gap:4px; flex:1; min-width:120px; }
+  .field label{ font-size:11px; color: var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+  select, input[type=text], input[type=number], textarea{
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  textarea{ resize: vertical; min-height: 60px; }
+  .toggle-group{ display:flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .toggle-group button{ border:none; border-radius:0; flex:1; }
+  .toggle-group button.active{ background: var(--amber); color:#1a1207; }
+
+  /* Terminal */
+  .terminal{
+    background: #0b0d11;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #9fe8a0;
+    height: 220px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    line-height: 1.5;
+  }
+  .terminal .cmdline{ color: var(--amber); }
+  .terminal .err{ color: var(--red); }
+  .cmd-input-row{ display:flex; gap:8px; margin-top:10px; }
+  .cmd-input-row input{ flex:1; }
+  .cmd-input-row button{ flex: 0 0 auto; padding: 8px 18px; }
+
+  .footer-note{
+    margin-top: 24px;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    font-family: var(--mono);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="dot" id="statusDot"></div>
+      <div>
+        <h1>VK2200 CONTROL PANEL</h1>
+        <div class="sub">ATEN VK2200 &middot; SSH Bridge</div>
+      </div>
+    </div>
+    <div class="statustxt" id="statusText">checking connection...</div>
+  </header>
+
+  <div class="grid">
+
+    <!-- RELAY -->
+    <section class="panel">
+      <h2><span class="num">01</span> Relay Output &mdash; 8 Channels</h2>
+      <div class="ch-grid" id="relayGrid"></div>
+    </section>
+
+    <!-- I/O -->
+    <section class="panel">
+      <h2><span class="num">02</span> I/O Input/Output &mdash; 8 Channels</h2>
+      <div class="ch-grid" id="ioGrid"></div>
+    </section>
+
+    <!-- BARRIER GATE -->
+    <section class="panel">
+      <h2><span class="num">03</span> Barrier Gate Control</h2>
+      <div class="field-row">
+        <div class="field">
+          <label>Port Serial Barrier</label>
+          <select id="barrierPort">
+            <option value="7" selected>P07</option>
+            <option value="1">P01</option>
+            <option value="2">P02</option>
+            <option value="3">P03</option>
+            <option value="4">P04</option>
+            <option value="5">P05</option>
+            <option value="6">P06</option>
+            <option value="8">P08</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <button class="primary" style="flex:1; padding:14px;" onclick="barrierAction('up')">▲ BARRIER UP</button>
+        <button class="primary" style="flex:1; padding:14px; background:var(--red); border-color:var(--red); color:#1a0707;" onclick="barrierAction('down')">▼ BARRIER DOWN</button>
+      </div>
+      <div class="field" style="margin-top:10px;">
+        <label>Response Terakhir</label>
+        <div class="terminal" id="barrierResponse" style="height:auto; min-height:50px;">--</div>
+      </div>
+    </section>
+
+    <!-- SERIAL -->
+    <section class="panel">
+      <h2><span class="num">04</span> Serial Port (RS-232 / 422 / 485)</h2>
+
+      <div class="field-row">
+        <div class="field">
+          <label>Port</label>
+          <select id="serialPort">
+            <option value="1">P01 (RS-485/422/232)</option>
+            <option value="2">P02 (RS-485/422/232)</option>
+            <option value="3">P03 (RS-232)</option>
+            <option value="4">P04 (RS-232)</option>
+            <option value="5">P05</option>
+            <option value="6">P06</option>
+            <option value="7" selected>P07</option>
+            <option value="8">P08</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Format Data</label>
+          <div class="toggle-group">
+            <button id="modeAscii" class="active">ASCII</button>
+            <button id="modeHex">HEX</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Baud (untuk config)</label>
+          <select id="serialBaud">
+            <option>9600</option>
+            <option>19200</option>
+            <option>38400</option>
+            <option>57600</option>
+            <option>115200</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Tipe (untuk config)</label>
+          <select id="serialType">
+            <option value="485">RS-485</option>
+            <option value="422">RS-422</option>
+            <option value="232">RS-232</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Data (hex tanpa \x, contoh: 01060001000xD9CA &mdash; atau teks ascii)</label>
+        <textarea id="serialData" placeholder="01 06 00 01 00 01 D9 CA   atau   sw i01 o02\r\n"></textarea>
+      </div>
+
+      <div class="field-row" style="margin-top:10px;">
+        <button onclick="serialAction('config')">Apply Config (type+baud)</button>
+        <button onclick="serialAction('info')">Cek Setting Port</button>
+        <button onclick="serialAction('read')">Read</button>
+        <button onclick="serialAction('write')">Write</button>
+        <button class="primary" onclick="serialAction('sendack')">Send + Ack</button>
+      </div>
+    </section>
+
+    <!-- TERMINAL -->
+    <section class="panel">
+      <h2><span class="num">05</span> Raw Terminal</h2>
+      <div class="terminal" id="terminal">Siap menerima command...</div>
+      <div class="cmd-input-row">
+        <input type="text" id="cmdInput" placeholder="ketik command, contoh: status / flaglist / info" onkeydown="if(event.key==='Enter') sendRaw()">
+        <button class="primary" onclick="sendRaw()">Kirim</button>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="footer-note">backend: node.js + ssh2 &middot; device: 192.168.1.111</div>
+</div>
+
+<script>
+const RELAY_COUNT = 8;
+const IO_COUNT = 8;
+
+function buildChannels(containerId, prefix, count){
+  const el = document.getElementById(containerId);
+  for(let i=1;i<=count;i++){
+    const p = String(i).padStart(2,'0');
+    const div = document.createElement('div');
+    div.className = 'ch';
+    div.id = `${prefix}-${i}`;
+    div.innerHTML = `
+      <div class="ch-head">
+        <span class="ch-label">${prefix.toUpperCase()} P${p}</span>
+        <span class="led" id="${prefix}-led-${i}"></span>
+      </div>
+      <div class="ch-status" id="${prefix}-status-${i}">--</div>
+      <div class="ch-btns">
+        <button onclick="${prefix}Action(${i}, 'close')">${prefix==='relay'?'ON':'CLOSE'}</button>
+        <button onclick="${prefix}Action(${i}, 'open')">${prefix==='relay'?'OFF':'OPEN'}</button>
+        <button onclick="${prefix}Action(${i}, 'read')">READ</button>
+      </div>
+      ${prefix==='io' ? `
+      <div class="ch-btns">
+        <button onclick="ioSetType(${i}, 'dry')">DRY</button>
+        <button onclick="ioSetType(${i}, 'vdc')">VDC</button>
+        <button onclick="ioSetType(${i}, 'dout')">DOUT</button>
+      </div>` : ''}
+    `;
+    el.appendChild(div);
+  }
+}
+buildChannels('relayGrid', 'relay', RELAY_COUNT);
+buildChannels('ioGrid', 'io', IO_COUNT);
+
+function logTerminal(text, cls){
+  const term = document.getElementById('terminal');
+  const line = document.createElement('div');
+  if(cls) line.className = cls;
+  line.textContent = text;
+  term.appendChild(line);
+  term.scrollTop = term.scrollHeight;
+}
+
+function updateChannelUI(prefix, idx, output){
+  const statusEl = document.getElementById(`${prefix}-status-${idx}`);
+  const ledEl = document.getElementById(`${prefix}-led-${idx}`);
+  const chEl = document.getElementById(`${prefix}-${idx}`);
+
+  let state = null;
+  if(/status\s*=\s*close/i.test(output) || /\bclosed\b/i.test(output)) state = 'close';
+  else if(/status\s*=\s*open/i.test(output) || /\bopen\b/i.test(output)) state = 'open';
+  else if(/unmet/i.test(output)) state = 'unmet';
+  else if(/met/i.test(output)) state = 'met';
+
+  if(state){
+    statusEl.textContent = state.toUpperCase();
+    ledEl.className = 'led ' + (state === 'close' || state === 'met' ? 'on' : 'off');
+    chEl.classList.toggle('active', state === 'close' || state === 'met');
+  } else {
+    statusEl.textContent = 'OK';
+  }
+}
+
+async function relayAction(idx, action){
+  logTerminal(`> relay p${String(idx).padStart(2,'0')} ${action}`, 'cmdline');
+  try{
+    const r = await fetch('/api/relay', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ port: idx, action })
+    });
+    const data = await r.json();
+    if(data.error){ logTerminal(data.error, 'err'); return; }
+    logTerminal(data.output);
+    updateChannelUI('relay', idx, data.output);
+  }catch(e){ logTerminal(e.message, 'err'); }
+}
+
+async function ioAction(idx, action){
+  logTerminal(`> io p${String(idx).padStart(2,'0')} ${action}`, 'cmdline');
+  try{
+    const r = await fetch('/api/io', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ port: idx, action })
+    });
+    const data = await r.json();
+    if(data.error){ logTerminal(data.error, 'err'); return; }
+    logTerminal(data.output);
+    updateChannelUI('io', idx, data.output);
+  }catch(e){ logTerminal(e.message, 'err'); }
+}
+
+async function ioSetType(idx, type){
+  logTerminal(`> io p${String(idx).padStart(2,'0')} type ${type}`, 'cmdline');
+  try{
+    const r = await fetch('/api/io', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ port: idx, action: 'type', type })
+    });
+    const data = await r.json();
+    if(data.error){ logTerminal(data.error, 'err'); return; }
+    logTerminal(data.output);
+  }catch(e){ logTerminal(e.message, 'err'); }
+}
+
+// Serial mode toggle
+let serialMode = 'ascii';
+document.getElementById('modeAscii').onclick = () => {
+  serialMode = 'ascii';
+  document.getElementById('modeAscii').classList.add('active');
+  document.getElementById('modeHex').classList.remove('active');
+};
+document.getElementById('modeHex').onclick = () => {
+  serialMode = 'hex';
+  document.getElementById('modeHex').classList.add('active');
+  document.getElementById('modeAscii').classList.remove('active');
+};
+
+function formatHexData(raw){
+  // firmware ini terbukti terima hex dengan/tanpa \x dan dengan/tanpa spasi,
+  // jadi kirim apa adanya (cuma trim spasi berlebih di awal/akhir)
+  return raw.trim();
+}
+
+async function barrierAction(action){
+  const port = document.getElementById('barrierPort').value;
+  const label = action === 'up' ? 'BARRIER UP' : 'BARRIER DOWN';
+  logTerminal(`> [${label}] serial p${String(port).padStart(2,'0')} sendack`, 'cmdline');
+  try{
+    const r = await fetch('/api/barrier', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ port, action })
+    });
+    const data = await r.json();
+    const box = document.getElementById('barrierResponse');
+    if(data.error){ box.textContent = data.error; logTerminal(data.error, 'err'); return; }
+    box.textContent = data.output;
+    logTerminal(data.cmd, 'cmdline');
+    logTerminal(data.output);
+  }catch(e){
+    document.getElementById('barrierResponse').textContent = e.message;
+    logTerminal(e.message, 'err');
+  }
+}
+
+async function serialAction(action){
+  const port = document.getElementById('serialPort').value;
+  const baud = document.getElementById('serialBaud').value;
+  const type = document.getElementById('serialType').value;
+  let data = document.getElementById('serialData').value;
+
+  if(serialMode === 'hex' && (action === 'write' || action === 'sendack')){
+    data = formatHexData(data);
+  }
+
+  let body = { port, mode: serialMode, action };
+  if(action === 'config') body.baud = baud, body.type = type;
+  if(action === 'write' || action === 'sendack') body.data = data;
+  if(action === 'info') body.action = 'info';
+
+  try{
+    const r = await fetch('/api/serial', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+    const result = await r.json();
+    if(result.error){ logTerminal(result.error, 'err'); return; }
+    logTerminal(`> ${result.cmd || 'serial p'+port+' '+action}`, 'cmdline');
+    logTerminal(result.output);
+  }catch(e){ logTerminal(e.message, 'err'); }
+}
+
+async function sendRaw(){
+  const input = document.getElementById('cmdInput');
+  const cmd = input.value.trim();
+  if(!cmd) return;
+  logTerminal(`> ${cmd}`, 'cmdline');
+  input.value = '';
+  try{
+    const r = await fetch('/api/raw', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ command: cmd })
+    });
+    const data = await r.json();
+    if(data.error){ logTerminal(data.error, 'err'); return; }
+    logTerminal(data.output);
+  }catch(e){ logTerminal(e.message, 'err'); }
+}
+
+// Status polling
+async function pollStatus(){
+  try{
+    const r = await fetch('/api/status');
+    const data = await r.json();
+    const dot = document.getElementById('statusDot');
+    const txt = document.getElementById('statusText');
+    if(data.connected){
+      dot.className = 'dot online';
+      txt.textContent = `connected · ${data.host}`;
+    } else {
+      dot.className = 'dot offline';
+      txt.textContent = `disconnected · retrying...`;
+    }
+  }catch(e){
+    document.getElementById('statusDot').className = 'dot offline';
+    document.getElementById('statusText').textContent = 'backend unreachable';
+  }
+}
+pollStatus();
+setInterval(pollStatus, 5000);
+</script>
+</body>
+</html>
